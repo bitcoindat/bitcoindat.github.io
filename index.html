@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" ng-app="allKeyApp">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <title>allKey — 1000 адресов</title>
@@ -17,14 +17,11 @@
 </style>
 </head>
 <body>
-<div class="container" ng-controller="AddrCtrl as vm">
+<div class="container">
   <h2>allKey — 1000 адресов secp256k1</h2>
-
-  <pre class="result">{{ vm.lines.join('\n') }}</pre>
-  <div class="status" ng-class="vm.done ? 'done' : (vm.err ? 'err' : '')">
-    {{ vm.status }}
-  </div>
-  <div class="note">Ровно 1000 строк, цикл завершается. Для хранения средств не использовать.</div>
+  <pre id="output" class="result">—</pre>
+  <div id="status" class="status"></div>
+  <div class="note">Ровно 1000 строк, цикл завершается. Без фреймворков — чистый JS, открывается с диска и с http://10.0.0.102/1/27.html одинаково. Для хранения средств не использовать.</div>
 </div>
 
 <script>
@@ -39,6 +36,14 @@
 
   function mod(a, m) { return ((a % m) + m) % m; }
 
+  function modInv(a, m) {
+    a = mod(a, m);
+    if (a === 0n) throw new Error('modInv(0)');
+    var r = 1n, base = a, exp = m - 2n;
+    while (exp > 0n) { if (exp & 1n) r = mod(r * base, m); base = mod(base * base, m); exp >>= 1n; }
+    return r;
+  }
+
   function pointAdd(p1, p2) {
     if (!p1) return p2; if (!p2) return p1;
     if (p1.x === p2.x && p1.y !== p2.y) return null;
@@ -48,14 +53,6 @@
     var x3 = mod(lam * lam - p1.x - p2.x, P);
     var y3 = mod(lam * (p1.x - x3) - p1.y, P);
     return { x: x3, y: y3 };
-  }
-
-  function modInv(a, m) {
-    a = mod(a, m);
-    if (a === 0n) throw new Error('modInv(0)');
-    var r = 1n, base = a, exp = m - 2n;
-    while (exp > 0n) { if (exp & 1n) r = mod(r * base, m); base = mod(base * base, m); exp >>= 1n; }
-    return r;
   }
 
   function compressBytes(pt) {
@@ -149,31 +146,33 @@
     return base58Encode(f);
   }
 
-  /* ---------- AngularJS ---------- */
-  angular.module('allKeyApp', [])
-    .controller('AddrCtrl', function () {
-      var vm = this;
-      vm.lines = [];
-      vm.done = false;
-      vm.err = false;
-      vm.status = 'считаю…';
+  /* ---------- главный цикл: ровно 1000, без фреймворков ---------- */
+  var MAX = 1000;
+  var lines = [];
+  var status = 'считаю…';
+  var done = false, err = false;
 
-      try {
-        var MAX = 1000;                 /* жёсткий лимит — не больше 1000 */
-        var pt = null;                  /* 0·G */
-        var k = 0n;
-        for (var step = 0; step < MAX; step++) {
-          pt = pointAdd(pt, G);         /* +1·G — одно сложение, не пересчёт с нуля */
-          k = k + 1n;
-          vm.lines.push(('000' + (step + 1)).slice(-4) + '  k=' + k.toString() + '  ' + pubkeyToAddress(pt));
-        }
-        vm.status = 'Готово: ' + vm.lines.length + ' адресов (лимит 1000). Цикл завершён.';
-        vm.done = true;
-      } catch (e) {
-        vm.status = 'Ошибка: ' + e.message;
-        vm.err = true;
-      }
-    });
+  try {
+    var pt = null;                 /* 0·G */
+    var k = 0n;
+    for (var step = 0; step < MAX; step++) {
+      pt = pointAdd(pt, G);        /* +1·G — одно сложение, не пересчёт с нуля */
+      k = k + 1n;
+      lines.push(('000' + (step + 1)).slice(-4) + '  k=' + k.toString() + '  ' + pubkeyToAddress(pt));
+    }
+    status = 'Готово: ' + lines.length + ' адресов (лимит 1000). Цикл завершён.';
+    done = true;
+  } catch (e) {
+    status = 'Ошибка: ' + e.message;
+    err = true;
+  }
+
+  /* ---------- вывод без Angular: просто DOM ---------- */
+  document.getElementById('output').textContent = lines.join('\n');
+  var st = document.getElementById('status');
+  st.textContent = status;
+  if (done) st.classList.add('done');
+  if (err)  st.classList.add('err');
 })();
 </script>
 </body>
