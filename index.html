@@ -20,7 +20,7 @@
 <div class="container" ng-controller="AddrCtrl as vm">
   <h2>allKey — 1000 адресов secp256k1</h2>
 
-  <div class="result">{{ vm.lines.join('\n') }}</div>
+  <pre class="result">{{ vm.lines.join('\n') }}</pre>
   <div class="status" ng-class="vm.done ? 'done' : (vm.err ? 'err' : '')">
     {{ vm.status }}
   </div>
